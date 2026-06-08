@@ -1,0 +1,9 @@
+{
+  "dataset": "scikit-learn bundled public Iris (150 rows)",
+  "source": "https://archive.ics.uci.edu/dataset/53/iris",
+  "split_seed": 42,
+  "train_rows": 120,
+  "test_rows": 30,
+  "held_out_accuracy": 0.9333333333333333,
+  "note": "Small educational holdout, not evidence of production performance."
+}
