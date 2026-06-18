@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: ml-inference-async-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: DATABASE_PATH
+        value: /app/data/jobs.db
+      - key: JOB_DELAY_SECONDS
+        value: "3"
+      - key: JOB_CAPACITY
+        value: "100"
+      - key: JOB_HISTORY_LIMIT
+        value: "200"
