@@ -4,7 +4,9 @@ Submit an ML prediction, get a job ID without waiting for inference, and follow 
 
 **By Koteswararao Kanaparthi** · Software Engineer — ML, data and cloud systems
 
-**Live API demo:** [Swagger UI](LIVE_LINK_TODO/docs) · [Interactive form](LIVE_LINK_TODO)
+**Live API demo:** https://ml-inference-async-api.onrender.com/ · [Swagger UI](https://ml-inference-async-api.onrender.com/docs) · [Interactive form](https://ml-inference-async-api.onrender.com/)
+
+First open after idle can take about a minute (free host cold start). Demo job history may reset after sleep or redeploy. No signup and no API keys.
 
 **Screenshot/GIF:** SCREENSHOT_TODO — add a recording of submit → queued/running → done.
 
@@ -96,6 +98,8 @@ curl http://127.0.0.1:8000/jobs/JOB_ID_FROM_RESPONSE
 In PowerShell, use `Invoke-RestMethod` or the prefilled `/docs` form to avoid shell quoting differences.
 
 ## How it is deployed
+**Live service:** https://ml-inference-async-api.onrender.com/
+
 The deployment configuration targets a **Render Free Web Service**, using the Dockerfile,
 `main` branch and `/health` health-check path. Render's native automatic deploys must be
 **Off** so they cannot bypass CI. The GitHub Actions workflow runs on every push and
