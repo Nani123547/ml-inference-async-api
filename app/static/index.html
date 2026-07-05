@@ -23,15 +23,54 @@
     #status { color: #5eead4; font-weight: 600; } pre { white-space: pre-wrap; overflow-wrap: anywhere;
       color: #cbd5e1; font-size: 13px; line-height: 1.6; }
     .note { font-size: 13px; } footer { margin-top: 28px; color: #8495ad; font-size: 13px; }
+    .about-btn { background: transparent; color: #5eead4; border: 1px solid #40536f;
+      border-radius: 8px; padding: 8px 12px; font: inherit; font-weight: 600;
+      cursor: pointer; width: auto; margin-left: 12px; }
+    .links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(5, 10, 20, .72);
+      display: flex; align-items: center; justify-content: center; padding: 20px;
+      z-index: 40; }
+    .modal-backdrop[hidden] { display: none; }
+    .modal { width: min(560px, 100%); max-height: min(90vh, 720px); overflow: auto;
+      background: #121e32; border: 1px solid #40536f; border-radius: 18px;
+      padding: 28px 24px; box-shadow: 0 24px 80px rgba(0, 0, 0, .45); }
+    .modal h2 { margin: 0 0 8px; font-size: 24px; letter-spacing: -.03em; }
+    .modal .byline { color: #5eead4; font-weight: 600; margin: 0 0 16px; }
+    .modal ol { margin: 0 0 16px; padding-left: 1.2em; color: #afbdd1; line-height: 1.55; }
+    .modal li { margin-bottom: 8px; }
+    .modal .tip { font-size: 13px; color: #8495ad; margin: 0 0 18px; }
+    .modal button { width: 100%; }
     @media (max-width: 650px) { .grid { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
+  <div id="about-modal" class="modal-backdrop" role="dialog" aria-modal="true"
+       aria-labelledby="about-title">
+    <div class="modal">
+      <div class="eyebrow">About this project</div>
+      <h2 id="about-title">Async ML Inference API</h2>
+      <p class="byline">Built by Koteswararao Kanaparthi</p>
+      <p>This is a portfolio demo of how real ML services often work: you submit work,
+        get a job ID right away, and a background worker finishes the prediction while
+        you poll for the result. No signup and no API keys.</p>
+      <ol>
+        <li><strong>Submit</strong> four Iris flower measurements (cm).</li>
+        <li>The API returns <strong>HTTP 202</strong> and a <strong>job ID</strong> immediately — it does not wait for the model.</li>
+        <li>A <strong>background worker</strong> runs the scikit-learn model (status: queued → running → done).</li>
+        <li>This page <strong>polls</strong> until you see the predicted species and score.</li>
+      </ol>
+      <p class="tip">A short simulated delay makes the queue visible. Free hosting may sleep when idle — the first load can take about a minute. Job history can reset after a restart. This uses public Iris data only.</p>
+      <button type="button" id="about-close">Got it — try a prediction</button>
+    </div>
+  </div>
   <div class="eyebrow">Portfolio / ML + backend systems</div>
   <h1>Submit now.<br>Predict in the background.</h1>
-  <p>An asynchronous inference API by Koteswararao Kanaparthi.<br>
+  <p>An asynchronous inference API by <strong>Koteswararao Kanaparthi</strong>.<br>
     Four flower measurements go in. An Iris species prediction comes back.</p>
-  <a href="/docs">Open interactive API docs →</a>
+  <div class="links">
+    <a href="/docs">Open interactive API docs →</a>
+    <button type="button" class="about-btn" id="about-open">About this project</button>
+  </div>
   <div class="grid">
     <section>
       <h2>01 / Submit a prediction</h2>
@@ -60,7 +99,31 @@
     const status = document.querySelector('#status');
     const result = document.querySelector('#result');
     const button = document.querySelector('#submit');
+    const aboutModal = document.querySelector('#about-modal');
+    const aboutOpen = document.querySelector('#about-open');
+    const aboutClose = document.querySelector('#about-close');
     const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+    function openAbout() {
+      aboutModal.hidden = false;
+      aboutClose.focus();
+    }
+    function closeAbout() {
+      aboutModal.hidden = true;
+      try { sessionStorage.setItem('about-dismissed', '1'); } catch {}
+      aboutOpen.focus();
+    }
+    aboutOpen.addEventListener('click', openAbout);
+    aboutClose.addEventListener('click', closeAbout);
+    aboutModal.addEventListener('click', event => { if (event.target === aboutModal) closeAbout(); });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !aboutModal.hidden) closeAbout();
+    });
+    try {
+      if (sessionStorage.getItem('about-dismissed') !== '1') openAbout();
+      else aboutModal.hidden = true;
+    } catch {
+      openAbout();
+    }
     async function request(path, options = {}) {
       const response = await fetch(path, {...options, signal: AbortSignal.timeout(12000)});
       const type = response.headers.get('content-type') || '';
