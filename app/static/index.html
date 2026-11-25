@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Inference Lab · Async ML Jobs</title>
+  <style>
+    :root { font-family: system-ui, sans-serif; color: #e8eef8; background: #0b1220; }
+    body { max-width: 900px; margin: 0 auto; padding: 48px 22px; }
+    .eyebrow { color: #5eead4; text-transform: uppercase; letter-spacing: .15em; font-size: 12px; }
+    h1 { font-size: clamp(32px, 6vw, 52px); letter-spacing: -.04em; margin: 12px 0; }
+    p { color: #afbdd1; line-height: 1.6; } a { color: #5eead4; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 28px; }
+    section { background: #121e32; border: 1px solid #293a55; border-radius: 16px; padding: 24px; }
+    h2 { font-size: 19px; margin-top: 0; } label { display: block; margin-bottom: 16px; }
+    input { display: block; box-sizing: border-box; width: 100%; margin-top: 6px;
+      background: #0b1220; color: #e8eef8; border: 1px solid #40536f; border-radius: 7px;
+      padding: 11px; font: inherit; }
+    button { background: #5eead4; color: #092522; border: 0; border-radius: 8px;
+      padding: 12px 18px; font: inherit; font-weight: 700; cursor: pointer; width: 100%; }
+    button:disabled { opacity: .55; cursor: wait; }
+    #status { color: #5eead4; font-weight: 600; } pre { white-space: pre-wrap; overflow-wrap: anywhere;
+      color: #cbd5e1; font-size: 13px; line-height: 1.6; }
+    .note { font-size: 13px; } footer { margin-top: 28px; color: #8495ad; font-size: 13px; }
+    @media (max-width: 650px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="eyebrow">Portfolio / ML + backend systems</div>
+  <h1>Submit now.<br>Predict in the background.</h1>
+  <p>An asynchronous inference API by Koteswararao Kanaparthi.<br>
+    Four flower measurements go in. An Iris species prediction comes back.</p>
+  <a href="/docs">Open interactive API docs →</a>
+  <div class="grid">
+    <section>
+      <h2>01 / Submit a prediction</h2>
+      <p class="note">Public Iris dataset · measurements in centimetres</p>
+      <form id="form">
+        <label>Sepal length<input name="sepal_length" type="number" step="any" min="0.01" max="20" value="5.1" required></label>
+        <label>Sepal width<input name="sepal_width" type="number" step="any" min="0.01" max="20" value="3.5" required></label>
+        <label>Petal length<input name="petal_length" type="number" step="any" min="0.01" max="20" value="1.4" required></label>
+        <label>Petal width<input name="petal_width" type="number" step="any" min="0.01" max="20" value="0.2" required></label>
+        <button id="submit" disabled>Checking server…</button>
+      </form>
+    </section>
+    <section aria-live="polite">
+      <h2>02 / Follow the job</h2>
+      <p id="status">Server is waking up. Free hosting may take about a minute.</p>
+      <pre id="result">No job submitted yet.</pre>
+      <p class="note">A simulated 3-second task makes the queue visible. The API
+        returns without waiting for that task. Probability is a model score, not a guarantee.</p>
+      <p class="note">Free-host restarts clear job history. Submit only sample measurements:
+        this public demo has no login and recent jobs are visible to everyone.</p>
+      <a href="/jobs" target="_blank" rel="noopener">View recent jobs ↗</a>
+    </section>
+  </div>
+  <footer>FastAPI · SQLite · scikit-learn · one background worker · no external inference APIs</footer>
+  <script>
+    const status = document.querySelector('#status');
+    const result = document.querySelector('#result');
+    const button = document.querySelector('#submit');
+    const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+    async function request(path, options = {}) {
+      const response = await fetch(path, {...options, signal: AbortSignal.timeout(12000)});
+      const type = response.headers.get('content-type') || '';
+      if (!type.includes('application/json')) throw new Error('Server is waking up. Please wait and try again.');
+      const body = await response.json();
+      if (!response.ok) throw new Error(typeof body.detail === 'string' ? body.detail : 'Please check all four measurements.');
+      return body;
+    }
+    async function ready() {
+      for (let attempt = 0; attempt < 30; attempt++) {
+        try {
+          await request('/health');
+          button.disabled = false; button.textContent = 'Submit prediction →';
+          status.textContent = 'Ready. Submit a sample job.'; return;
+        } catch {
+          status.textContent = 'Server is waking up. Free hosting may take about a minute.';
+          await wait(3000);
+        }
+      }
+      status.textContent = 'Server is unavailable. Refresh this page to retry.';
+    }
+    document.querySelector('#form').addEventListener('submit', async event => {
+      event.preventDefault(); button.disabled = true;
+      const payload = Object.fromEntries([...new FormData(event.target)].map(([k, v]) => [k, Number(v)]));
+      try {
+        status.textContent = 'Submitting…';
+        let job = await request('/jobs', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)});
+        const deadline = Date.now() + 120000;
+        while (true) {
+          status.textContent = `Status: ${job.status} · attempt ${job.attempts}/${job.max_attempts}`;
+          result.textContent = JSON.stringify(job, null, 2);
+          if (['done', 'failed'].includes(job.status)) break;
+          if (Date.now() > deadline) throw new Error('Polling stopped after two minutes. Check recent jobs; the job may still finish.');
+          await wait(800);
+          job = await request(`/jobs/${job.id}`);
+        }
+      } catch (error) {
+        status.textContent = error.message;
+        result.textContent += '\nIf submission was interrupted, check recent jobs before resubmitting.';
+      } finally { button.disabled = false; }
+    });
+    ready();
+  </script>
+</body>
+</html>
