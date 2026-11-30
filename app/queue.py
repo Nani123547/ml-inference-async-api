@@ -29,8 +29,9 @@ class JobQueue:
         retry_delay: float = 0.5,
         max_attempts: int = 3,
         capacity: int = 100,
+        history_limit: int = 200,
     ):
-        if delay < 0 or retry_delay < 0 or max_attempts < 1 or capacity < 1:
+        if delay < 0 or retry_delay < 0 or max_attempts < 1 or capacity < 1 or history_limit < 1:
             raise ValueError("Invalid queue configuration")
         self.db_path = db_path
         self.predict = predict
@@ -38,6 +39,7 @@ class JobQueue:
         self.retry_delay = retry_delay
         self.max_attempts = max_attempts
         self.capacity = capacity
+        self.history_limit = history_limit
         self.pending: Queue[str] = Queue()
         self.stop_event = threading.Event()
         self.lock = threading.Lock()
@@ -84,6 +86,7 @@ class JobQueue:
             ).fetchall()
         for row in recovered:
             self.pending.put(row["id"])
+        self._prune_history()
         self.thread.start()
 
     def stop(self):
@@ -123,6 +126,26 @@ class JobQueue:
             ).fetchall()
         return [self.decode(row) for row in rows]
 
+    def _prune_history(self) -> None:
+        """Keep finished history bounded on free hosts with tiny ephemeral disks."""
+        with self.lock, self.connection() as db:
+            keepers = db.execute(
+                """
+                SELECT id FROM jobs
+                WHERE status IN ('done', 'failed')
+                ORDER BY created_at DESC, id DESC
+                LIMIT ?
+                """,
+                (self.history_limit,),
+            ).fetchall()
+            keep_ids = {row["id"] for row in keepers}
+            finished = db.execute(
+                "SELECT id FROM jobs WHERE status IN ('done', 'failed')"
+            ).fetchall()
+            drop = [row["id"] for row in finished if row["id"] not in keep_ids]
+            for job_id in drop:
+                db.execute("DELETE FROM jobs WHERE id=?", (job_id,))
+
     @staticmethod
     def decode(row) -> dict:
         job = dict(row)
@@ -157,6 +180,8 @@ class JobQueue:
                         self.now(), job_id,
                     ))
                 if terminal or self.stop_event.wait(self.retry_delay):
+                    if terminal:
+                        self._prune_history()
                     return
             else:
                 with self.connection() as db:
@@ -164,6 +189,7 @@ class JobQueue:
                         UPDATE jobs SET status='done', result=?, error=NULL,
                         updated_at=? WHERE id=?
                     """, (result.model_dump_json(), self.now(), job_id))
+                self._prune_history()
                 return
 
     def _work(self):

@@ -14,12 +14,20 @@ from app.queue import JobQueue, QueueFullError
 from app.schemas import JobView, PredictionInput
 
 
+def _env_int(name: str, default: int) -> int:
+    raw = os.getenv(name)
+    if raw is None or raw.strip() == "":
+        return default
+    return int(raw)
+
+
 def create_app(
     db_path: Path | None = None,
     predict=None,
     delay: float | None = None,
     retry_delay: float = 0.5,
-    capacity: int = 100,
+    capacity: int | None = None,
+    history_limit: int | None = None,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(api: FastAPI):
@@ -28,7 +36,10 @@ def create_app(
             predict=predict if predict is not None else IrisPredictor(),
             delay=delay if delay is not None else float(os.getenv("JOB_DELAY_SECONDS", "3")),
             retry_delay=retry_delay,
-            capacity=capacity,
+            capacity=capacity if capacity is not None else _env_int("JOB_CAPACITY", 100),
+            history_limit=(
+                history_limit if history_limit is not None else _env_int("JOB_HISTORY_LIMIT", 200)
+            ),
         )
         jobs.start()
         api.state.jobs = jobs
@@ -83,7 +94,12 @@ def create_app(
         api.state.jobs.recent(1)
         if not api.state.jobs.thread.is_alive():
             raise HTTPException(503, "Worker is unavailable")
-        return {"status": "ok", "worker": "alive", "model": "iris-logreg-v1"}
+        return {
+            "status": "ok",
+            "worker": "alive",
+            "model": "iris-logreg-v1",
+            "queue_capacity": api.state.jobs.capacity,
+        }
 
     @api.post("/jobs", response_model=JobView, status_code=202, tags=["Jobs"])
     def submit(payload: PredictionInput, response: Response):
