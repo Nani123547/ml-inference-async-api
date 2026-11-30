@@ -17,3 +17,13 @@ data/
 .vscode/
 dist/
 build/
+WARP.md
+AGENTS.md
+CLAUDE.md
+.warp/
+.claude/
+.codex/
+.cursor/
+.github/copilot*
+*.swp
+.DS_Store

@@ -70,8 +70,7 @@ python3.12 -m venv .venv && .venv/bin/python -m pip install -r requirements-dev.
 ```
 Open http://127.0.0.1:8000 or http://127.0.0.1:8000/docs. Stop with Ctrl+C.
 After dependency installation, the app, model, training and tests work offline.
-Optional: set `JOB_DELAY_SECONDS` to change the artificial delay, or
-`DATABASE_PATH` to choose the SQLite path. Local default: `data/jobs.db`.
+Optional env: `JOB_DELAY_SECONDS` (artificial delay), `DATABASE_PATH` (SQLite path; local default `data/jobs.db`), `JOB_CAPACITY` (active-job cap), `JOB_HISTORY_LIMIT` (finished history bound).
 
 Test, lint and optionally retrain (PowerShell):
 ```powershell
@@ -149,3 +148,4 @@ Project code: MIT. Public Iris dataset: UCI Iris (CC BY 4.0); see the
 [dataset citation and license](https://archive.ics.uci.edu/dataset/53/iris).
 Swagger UI 5.17.14 is vendored from `swagger-ui-dist`, under Apache-2.0;
 its LICENSE and NOTICE are retained in `app/static/vendor/`.
+
